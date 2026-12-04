@@ -17,9 +17,17 @@ The tests live in their own repository and talk to the running services over HTT
 | **Services under test** | server, mission-service, telemetry-service |
 | **Report** | Allure, with request and response attached to every call |
 
+## Documentation
+
+| Document | What it covers |
+|----------|----------------|
+| [README](README.md) | Quick start, running the tests, configuration, coverage (this page) |
+| [Architecture](docs/architecture.md) | Diagrams: system under test, code layers, test lifecycle, async telemetry check |
+| [API testing criteria (POC)](docs/api-testing-criteria.md) | Scope, what every API check verifies, design rules, entry and exit criteria, roadmap |
+| [Allure 3 migration](docs/allure-3-migration.md) | How to move the report from Allure 2 to Allure 3 |
+
 ## Contents
 
-- [How it works](#how-it-works)
 - [Quick start](#quick-start)
 - [Running the tests](#running-the-tests)
 - [Configuration](#configuration)
@@ -28,27 +36,6 @@ The tests live in their own repository and talk to the running services over HTT
 - [Test design](#test-design)
 - [Project structure](#project-structure)
 - [Troubleshooting](#troubleshooting)
-
-## How it works
-
-```mermaid
-flowchart LR
-    tests["AQA Satellite<br/>JUnit 5 + REST Assured"]
-
-    subgraph sm["satellite-manager (docker compose)"]
-        server["server<br/>:8082"]
-        mission["mission-service<br/>:8083"]
-        telemetry["telemetry-service<br/>:8084"]
-        kafka[("Kafka")]
-    end
-
-    tests -- HTTP --> server
-    tests -- HTTP --> mission
-    tests -- HTTP --> telemetry
-    mission -- proxies overview --> server
-    server -- satellite events --> kafka
-    kafka --> telemetry
-```
 
 ## Quick start
 
@@ -191,6 +178,8 @@ That is usually enough to tell a wrong status from a broken contract without rer
 </details>
 
 ## Test design
+
+The full criteria are in [API testing criteria (POC)](docs/api-testing-criteria.md), and the test lifecycle diagram is in [Architecture](docs/architecture.md#test-lifecycle). In short:
 
 - **One endpoint per test.** Each test checks one target call; any data it needs is created in the same method.
 - **No shared state changes.** Tests that activate satellites, run missions, take photos or send data work on their own temporary constellation, never on the `RU Basic` seed.
