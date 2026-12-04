@@ -2,6 +2,8 @@
 
 This guide describes how to move this project's report from Allure Report 2 to Allure Report 3 if it is ever needed. It is a plan, not a change that has been made: the project still runs on Allure 2.
 
+Back to the [README](../README.md).
+
 ## Contents
 
 - [What changes and what does not](#what-changes-and-what-does-not)
