@@ -47,6 +47,18 @@ class ConstellationCrudApiTest extends BaseApiTest {
     }
 
     @Test
+    @DisplayName("GET /api/crud/constellations/{name} - 404 for an unknown constellation")
+    void getUnknownConstellationReturns404() {
+        given()
+                .baseUri(baseUrl)
+                .pathParam("name", TestData.uniqueName("Missing"))
+                .when()
+                .get(ApiPaths.CRUD_CONSTELLATION_BY_NAME)
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
     @DisplayName("POST /api/crud/constellations")
     void createConstellation() {
         String name = TestData.uniqueName("CrudConst");
@@ -61,8 +73,34 @@ class ConstellationCrudApiTest extends BaseApiTest {
                     .statusCode(201)
                     .body("constellationName", equalTo(name));
         } finally {
-            TestData.deleteConstellation(baseUrl, name);
+            TestData.deleteConstellationQuietly(baseUrl, name);
         }
+    }
+
+    @Test
+    @DisplayName("POST /api/crud/constellations - 400 for a blank name")
+    void createConstellationWithBlankNameReturns400() {
+        given()
+                .baseUri(baseUrl)
+                .contentType(JSON)
+                .body(JsonBodies.createConstellation(""))
+                .when()
+                .post(ApiPaths.CRUD_CONSTELLATIONS)
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
+    @DisplayName("POST /api/crud/constellations - 409 for a duplicate name")
+    void createDuplicateConstellationReturns409() {
+        given()
+                .baseUri(baseUrl)
+                .contentType(JSON)
+                .body(JsonBodies.createConstellation(ApiPaths.SEED_CONSTELLATION))
+                .when()
+                .post(ApiPaths.CRUD_CONSTELLATIONS)
+                .then()
+                .statusCode(409);
     }
 
     @Test
@@ -70,9 +108,10 @@ class ConstellationCrudApiTest extends BaseApiTest {
     void renameConstellation() {
         String original = TestData.uniqueName("RenameFrom");
         String renamed = TestData.uniqueName("RenameTo");
-        TestData.createConstellation(baseUrl, original);
 
         try {
+            TestData.createConstellation(baseUrl, original);
+
             given()
                     .baseUri(baseUrl)
                     .contentType(JSON)
@@ -84,7 +123,9 @@ class ConstellationCrudApiTest extends BaseApiTest {
                     .statusCode(200)
                     .body("constellationName", equalTo(renamed));
         } finally {
-            TestData.deleteConstellation(baseUrl, renamed);
+            // Only one of the two names exists, depending on whether the rename succeeded.
+            TestData.deleteConstellationQuietly(baseUrl, original);
+            TestData.deleteConstellationQuietly(baseUrl, renamed);
         }
     }
 
@@ -92,14 +133,19 @@ class ConstellationCrudApiTest extends BaseApiTest {
     @DisplayName("DELETE /api/crud/constellations/{name}")
     void deleteConstellation() {
         String name = TestData.uniqueName("DelConst");
-        TestData.createConstellation(baseUrl, name);
 
-        given()
-                .baseUri(baseUrl)
-                .pathParam("name", name)
-                .when()
-                .delete(ApiPaths.CRUD_CONSTELLATION_BY_NAME)
-                .then()
-                .statusCode(204);
+        try {
+            TestData.createConstellation(baseUrl, name);
+
+            given()
+                    .baseUri(baseUrl)
+                    .pathParam("name", name)
+                    .when()
+                    .delete(ApiPaths.CRUD_CONSTELLATION_BY_NAME)
+                    .then()
+                    .statusCode(204);
+        } finally {
+            TestData.deleteConstellationQuietly(baseUrl, name);
+        }
     }
 }

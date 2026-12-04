@@ -24,31 +24,35 @@ class SatelliteStateCrudApiTest extends BaseApiTest {
     @Test
     @DisplayName("GET /api/crud/satellite-states/{id}")
     void getSatelliteState() {
-        TempSatellite temp = createTempSatellite();
+        String constellation = TestData.uniqueName("State");
         try {
+            SatelliteIds ids = createTempSatellite(constellation);
+
             given()
                     .baseUri(baseUrl)
-                    .pathParam("id", temp.ids().stateId())
+                    .pathParam("id", ids.stateId())
                     .when()
                     .get(ApiPaths.CRUD_STATE_BY_ID)
                     .then()
                     .statusCode(200)
-                    .body("id", equalTo((int) temp.ids().stateId()))
+                    .body("id", equalTo((int) ids.stateId()))
                     .body("active", equalTo(false));
         } finally {
-            TestData.deleteConstellation(baseUrl, temp.constellationName());
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
         }
     }
 
     @Test
     @DisplayName("PATCH /api/crud/satellite-states/{id}")
     void patchSatelliteState() {
-        TempSatellite temp = createTempSatellite();
+        String constellation = TestData.uniqueName("State");
         try {
+            SatelliteIds ids = createTempSatellite(constellation);
+
             given()
                     .baseUri(baseUrl)
                     .contentType(JSON)
-                    .pathParam("id", temp.ids().stateId())
+                    .pathParam("id", ids.stateId())
                     .body(JsonBodies.updateSatelliteState(true))
                     .when()
                     .patch(ApiPaths.CRUD_STATE_BY_ID)
@@ -56,17 +60,12 @@ class SatelliteStateCrudApiTest extends BaseApiTest {
                     .statusCode(200)
                     .body("active", equalTo(true));
         } finally {
-            TestData.deleteConstellation(baseUrl, temp.constellationName());
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
         }
     }
 
-    private TempSatellite createTempSatellite() {
-        String constellation = TestData.uniqueName("State");
+    private SatelliteIds createTempSatellite(String constellation) {
         TestData.createConstellation(baseUrl, constellation);
-        SatelliteIds ids = TestData.createImagingSatellite(baseUrl, constellation, TestData.uniqueName("Sat"));
-        return new TempSatellite(constellation, ids);
-    }
-
-    private record TempSatellite(String constellationName, SatelliteIds ids) {
+        return TestData.createImagingSatellite(baseUrl, constellation, TestData.uniqueName("Sat"));
     }
 }

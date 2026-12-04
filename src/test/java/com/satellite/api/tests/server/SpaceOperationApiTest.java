@@ -16,6 +16,10 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 
+/**
+ * Operations that change satellite state (missions, photo, send-data, activation) run on temporary
+ * constellations, so the shared seed data stays untouched between runs.
+ */
 @Epic("Server")
 @Feature("Space operations")
 class SpaceOperationApiTest extends BaseApiTest {
@@ -48,6 +52,18 @@ class SpaceOperationApiTest extends BaseApiTest {
     }
 
     @Test
+    @DisplayName("GET /api/constellations/{constellationName} - 404 for an unknown constellation")
+    void getUnknownConstellationReturns404() {
+        given()
+                .baseUri(baseUrl)
+                .pathParam("constellationName", TestData.uniqueName("Missing"))
+                .when()
+                .get(ApiPaths.CONSTELLATION_BY_NAME)
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
     @DisplayName("GET /api/overview")
     void getOverview() {
         given()
@@ -63,10 +79,11 @@ class SpaceOperationApiTest extends BaseApiTest {
     @DisplayName("POST /api/add-satellites")
     void addSatellite() {
         String constellation = TestData.uniqueName("AddSat");
-        TestData.createConstellation(baseUrl, constellation);
         String satellite = TestData.uniqueName("Sat");
 
         try {
+            TestData.createConstellation(baseUrl, constellation);
+
             given()
                     .baseUri(baseUrl)
                     .contentType(JSON)
@@ -75,35 +92,47 @@ class SpaceOperationApiTest extends BaseApiTest {
                     .post(ApiPaths.ADD_SATELLITES)
                     .then()
                     .statusCode(200)
-                    .body(containsString("успешно"));
+                    .body(containsString("Satellite added to constellation " + constellation));
         } finally {
-            TestData.deleteConstellation(baseUrl, constellation);
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
         }
     }
 
     @Test
     @DisplayName("POST /api/missions")
     void executeMission() {
-        given()
-                .baseUri(baseUrl)
-                .contentType(JSON)
-                .body(JsonBodies.constellationMission(ApiPaths.SEED_CONSTELLATION))
-                .when()
-                .post(ApiPaths.MISSIONS)
-                .then()
-                .statusCode(200)
-                .body(containsString("Миссия"));
+        String constellation = TestData.uniqueName("Mission");
+        String satellite = TestData.uniqueName("Img");
+
+        try {
+            TestData.createConstellation(baseUrl, constellation);
+            TestData.createImagingSatellite(baseUrl, constellation, satellite);
+            TestData.activateSatellite(baseUrl, constellation, satellite);
+
+            given()
+                    .baseUri(baseUrl)
+                    .contentType(JSON)
+                    .body(JsonBodies.constellationMission(constellation))
+                    .when()
+                    .post(ApiPaths.MISSIONS)
+                    .then()
+                    .statusCode(200)
+                    .body(containsString("Mission for constellation " + constellation + " completed"));
+        } finally {
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
+        }
     }
 
     @Test
     @DisplayName("POST /api/.../activate")
     void activateSatellite() {
         String constellation = TestData.uniqueName("Act");
-        TestData.createConstellation(baseUrl, constellation);
         String satellite = TestData.uniqueName("Img");
-        TestData.createImagingSatellite(baseUrl, constellation, satellite);
 
         try {
+            TestData.createConstellation(baseUrl, constellation);
+            TestData.createImagingSatellite(baseUrl, constellation, satellite);
+
             given()
                     .baseUri(baseUrl)
                     .pathParam("constellationName", constellation)
@@ -112,29 +141,35 @@ class SpaceOperationApiTest extends BaseApiTest {
                     .post(ApiPaths.ACTIVATE_SATELLITE)
                     .then()
                     .statusCode(200)
-                    .body(containsString("активирован"));
+                    .body(containsString("Satellite " + satellite + " activated"));
         } finally {
-            TestData.deleteConstellation(baseUrl, constellation);
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
         }
+    }
+
+    @Test
+    @DisplayName("POST /api/.../activate - 404 for an unknown satellite")
+    void activateUnknownSatelliteReturns404() {
+        given()
+                .baseUri(baseUrl)
+                .pathParam("constellationName", ApiPaths.SEED_CONSTELLATION)
+                .pathParam("satelliteName", TestData.uniqueName("Missing"))
+                .when()
+                .post(ApiPaths.ACTIVATE_SATELLITE)
+                .then()
+                .statusCode(404);
     }
 
     @Test
     @DisplayName("POST /api/.../deactivate")
     void deactivateSatellite() {
         String constellation = TestData.uniqueName("Deact");
-        TestData.createConstellation(baseUrl, constellation);
         String satellite = TestData.uniqueName("Img");
-        TestData.createImagingSatellite(baseUrl, constellation, satellite);
 
         try {
-            given()
-                    .baseUri(baseUrl)
-                    .pathParam("constellationName", constellation)
-                    .pathParam("satelliteName", satellite)
-                    .when()
-                    .post(ApiPaths.ACTIVATE_SATELLITE)
-                    .then()
-                    .statusCode(200);
+            TestData.createConstellation(baseUrl, constellation);
+            TestData.createImagingSatellite(baseUrl, constellation, satellite);
+            TestData.activateSatellite(baseUrl, constellation, satellite);
 
             given()
                     .baseUri(baseUrl)
@@ -144,38 +179,75 @@ class SpaceOperationApiTest extends BaseApiTest {
                     .post(ApiPaths.DEACTIVATE_SATELLITE)
                     .then()
                     .statusCode(200)
-                    .body(containsString("деактивирован"));
+                    .body(containsString("Satellite " + satellite + " deactivated"));
         } finally {
-            TestData.deleteConstellation(baseUrl, constellation);
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
         }
     }
 
     @Test
     @DisplayName("POST /api/.../photo")
     void takePhoto() {
+        String constellation = TestData.uniqueName("Photo");
+        String satellite = TestData.uniqueName("Img");
+
+        try {
+            TestData.createConstellation(baseUrl, constellation);
+            TestData.createImagingSatellite(baseUrl, constellation, satellite);
+            TestData.activateSatellite(baseUrl, constellation, satellite);
+
+            given()
+                    .baseUri(baseUrl)
+                    .pathParam("constellationName", constellation)
+                    .pathParam("satelliteName", satellite)
+                    .when()
+                    .post(ApiPaths.PHOTO)
+                    .then()
+                    .statusCode(200)
+                    .body(containsString("Photo taken by satellite " + satellite));
+        } finally {
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
+        }
+    }
+
+    @Test
+    @DisplayName("POST /api/.../photo - 400 for a communication satellite")
+    void takePhotoWithCommunicationSatelliteReturns400() {
+        // The type check rejects the request before any state change, so the seed satellite is safe to use.
         given()
                 .baseUri(baseUrl)
                 .pathParam("constellationName", ApiPaths.SEED_CONSTELLATION)
-                .pathParam("satelliteName", ApiPaths.SEED_IMAGING_SATELLITE)
+                .pathParam("satelliteName", ApiPaths.SEED_COMMUNICATION_SATELLITE)
                 .when()
                 .post(ApiPaths.PHOTO)
                 .then()
-                .statusCode(200)
-                .body(containsString("Снимок"));
+                .statusCode(400)
+                .body(containsString("is not an imaging satellite"));
     }
 
     @Test
     @DisplayName("POST /api/.../send-data")
     void sendData() {
-        given()
-                .baseUri(baseUrl)
-                .pathParam("constellationName", ApiPaths.SEED_CONSTELLATION)
-                .pathParam("satelliteName", ApiPaths.SEED_COMMUNICATION_SATELLITE)
-                .queryParam("dataSize", 1.0)
-                .when()
-                .post(ApiPaths.SEND_DATA)
-                .then()
-                .statusCode(200)
-                .body(containsString("Передано"));
+        String constellation = TestData.uniqueName("Send");
+        String satellite = TestData.uniqueName("Comm");
+
+        try {
+            TestData.createConstellation(baseUrl, constellation);
+            TestData.createCommunicationSatellite(baseUrl, constellation, satellite);
+            TestData.activateSatellite(baseUrl, constellation, satellite);
+
+            given()
+                    .baseUri(baseUrl)
+                    .pathParam("constellationName", constellation)
+                    .pathParam("satelliteName", satellite)
+                    .queryParam("dataSize", 1.0)
+                    .when()
+                    .post(ApiPaths.SEND_DATA)
+                    .then()
+                    .statusCode(200)
+                    .body(containsString("Sent 1.0 GB of data via satellite " + satellite));
+        } finally {
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
+        }
     }
 }

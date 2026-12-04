@@ -21,6 +21,7 @@ dependencies {
     testImplementation 'io.rest-assured:rest-assured:5.5.0'
     testImplementation 'io.qameta.allure:allure-junit5:2.34.0'
     testImplementation 'io.qameta.allure:allure-rest-assured:2.34.0'
+    testImplementation 'org.awaitility:awaitility:4.2.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.16'
 }
