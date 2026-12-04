@@ -27,10 +27,41 @@ public final class TestData {
     }
 
     public static SatelliteIds createImagingSatellite(String baseUrl, String constellationName, String satelliteName) {
+        return createSatellite(baseUrl, JsonBodies.addSatelliteImaging(constellationName, satelliteName));
+    }
+
+    public static SatelliteIds createCommunicationSatellite(String baseUrl, String constellationName,
+                                                            String satelliteName) {
+        return createSatellite(baseUrl, JsonBodies.addSatelliteCommunication(constellationName, satelliteName));
+    }
+
+    public static void activateSatellite(String baseUrl, String constellationName, String satelliteName) {
+        given()
+                .baseUri(baseUrl)
+                .pathParam("constellationName", constellationName)
+                .pathParam("satelliteName", satelliteName)
+                .when()
+                .post(ApiPaths.ACTIVATE_SATELLITE)
+                .then()
+                .statusCode(200);
+    }
+
+    /**
+     * Cleanup for finally blocks: deletes the constellation (and its satellites) without asserting the status,
+     * so a failed cleanup never hides the real test failure and a missing constellation is not an error.
+     */
+    public static void deleteConstellationQuietly(String baseUrl, String constellationName) {
+        given()
+                .baseUri(baseUrl)
+                .when()
+                .delete(ApiPaths.CRUD_CONSTELLATION_BY_NAME, constellationName);
+    }
+
+    private static SatelliteIds createSatellite(String baseUrl, String body) {
         var response = given()
                 .baseUri(baseUrl)
                 .contentType(JSON)
-                .body(JsonBodies.addSatelliteImaging(constellationName, satelliteName))
+                .body(body)
                 .when()
                 .post(ApiPaths.CRUD_SATELLITES)
                 .then()
@@ -46,23 +77,5 @@ public final class TestData {
                 response.jsonPath().getLong("energy.id"),
                 response.jsonPath().getLong("state.id")
         );
-    }
-
-    public static void deleteConstellation(String baseUrl, String constellationName) {
-        given()
-                .baseUri(baseUrl)
-                .when()
-                .delete(ApiPaths.CRUD_CONSTELLATION_BY_NAME, constellationName)
-                .then()
-                .statusCode(204);
-    }
-
-    public static void deleteSatellite(String baseUrl, long satelliteId) {
-        given()
-                .baseUri(baseUrl)
-                .when()
-                .delete(ApiPaths.CRUD_SATELLITE_BY_ID, satelliteId)
-                .then()
-                .statusCode(204);
     }
 }

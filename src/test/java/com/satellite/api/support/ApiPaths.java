@@ -28,9 +28,10 @@ public final class ApiPaths {
     public static final String REMOTE_OVERVIEW = "/api/remote/overview";
     public static final String KNOWN_SATELLITES = "/api/telemetry/known-satellites";
 
+    // Seed data created by the server on first start (read-only use in tests).
     public static final String SEED_CONSTELLATION = "RU Basic";
-    public static final String SEED_IMAGING_SATELLITE = "ДЗЗ-1";
-    public static final String SEED_COMMUNICATION_SATELLITE = "Связь-1";
+    public static final String SEED_IMAGING_SATELLITE = "Imager-1";
+    public static final String SEED_COMMUNICATION_SATELLITE = "Comm-1";
 
     private ApiPaths() {
     }

@@ -24,30 +24,34 @@ class EnergySystemCrudApiTest extends BaseApiTest {
     @Test
     @DisplayName("GET /api/crud/energy-systems/{id}")
     void getEnergySystem() {
-        TempSatellite temp = createTempSatellite();
+        String constellation = TestData.uniqueName("Energy");
         try {
+            SatelliteIds ids = createTempSatellite(constellation);
+
             given()
                     .baseUri(baseUrl)
-                    .pathParam("id", temp.ids().energyId())
+                    .pathParam("id", ids.energyId())
                     .when()
                     .get(ApiPaths.CRUD_ENERGY_BY_ID)
                     .then()
                     .statusCode(200)
-                    .body("id", equalTo((int) temp.ids().energyId()));
+                    .body("id", equalTo((int) ids.energyId()));
         } finally {
-            TestData.deleteConstellation(baseUrl, temp.constellationName());
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
         }
     }
 
     @Test
     @DisplayName("PATCH /api/crud/energy-systems/{id}")
     void patchEnergySystem() {
-        TempSatellite temp = createTempSatellite();
+        String constellation = TestData.uniqueName("Energy");
         try {
+            SatelliteIds ids = createTempSatellite(constellation);
+
             given()
                     .baseUri(baseUrl)
                     .contentType(JSON)
-                    .pathParam("id", temp.ids().energyId())
+                    .pathParam("id", ids.energyId())
                     .body(JsonBodies.updateBattery(0.75))
                     .when()
                     .patch(ApiPaths.CRUD_ENERGY_BY_ID)
@@ -55,17 +59,33 @@ class EnergySystemCrudApiTest extends BaseApiTest {
                     .statusCode(200)
                     .body("batteryLevel", equalTo(0.75f));
         } finally {
-            TestData.deleteConstellation(baseUrl, temp.constellationName());
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
         }
     }
 
-    private TempSatellite createTempSatellite() {
+    @Test
+    @DisplayName("PATCH /api/crud/energy-systems/{id} - 400 for a battery level above 1.0")
+    void patchEnergySystemWithInvalidBatteryReturns400() {
         String constellation = TestData.uniqueName("Energy");
-        TestData.createConstellation(baseUrl, constellation);
-        SatelliteIds ids = TestData.createImagingSatellite(baseUrl, constellation, TestData.uniqueName("Sat"));
-        return new TempSatellite(constellation, ids);
+        try {
+            SatelliteIds ids = createTempSatellite(constellation);
+
+            given()
+                    .baseUri(baseUrl)
+                    .contentType(JSON)
+                    .pathParam("id", ids.energyId())
+                    .body(JsonBodies.updateBattery(1.5))
+                    .when()
+                    .patch(ApiPaths.CRUD_ENERGY_BY_ID)
+                    .then()
+                    .statusCode(400);
+        } finally {
+            TestData.deleteConstellationQuietly(baseUrl, constellation);
+        }
     }
 
-    private record TempSatellite(String constellationName, SatelliteIds ids) {
+    private SatelliteIds createTempSatellite(String constellation) {
+        TestData.createConstellation(baseUrl, constellation);
+        return TestData.createImagingSatellite(baseUrl, constellation, TestData.uniqueName("Sat"));
     }
 }
