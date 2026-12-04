@@ -135,6 +135,8 @@ $env:SERVER_BASE_URL = "http://staging-host:8082"
 
 That is usually enough to tell a wrong status from a broken contract without rerunning under a debugger.
 
+**Allure 3.** The project runs on Allure 2. If you need to move to Allure 3, see the [migration guide](docs/allure-3-migration.md).
+
 ## API coverage
 
 <details>
